@@ -1,0 +1,52 @@
+name: Build STRIKUBE Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Install Android platform
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare game assets
+        shell: bash
+        run: |
+          node scripts/fix-revolver-audio.cjs
+          mkdir -p android/app/src/main/assets android/app/src/main/res/drawable
+          cp index.html android/app/src/main/assets/index.html
+          python3 - <<'PY'
+          import base64, pathlib, re
+          html = pathlib.Path('index.html').read_text('utf-8')
+          match = re.search(r"""<link\s+rel=["']icon["'][^>]*href=["']data:image/png;base64,([^"']+)["'][^>]*>""", html, re.I)
+          if not match:
+              raise SystemExit('Could not extract the original STRIKUBE app icon')
+          pathlib.Path('android/app/src/main/res/drawable/ic_launcher.png').write_bytes(base64.b64decode(match.group(1)))
+          PY
+      - name: Build installable APK
+        run: gradle --no-daemon --stacktrace -p android assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STRIKUBE-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
