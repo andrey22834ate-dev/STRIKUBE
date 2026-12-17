@@ -1,10 +1,129 @@
 const { app, BrowserWindow, shell } = require('electron');
+const http = require('http');
+const fs = require('fs');
 const path = require('path');
-function createWindow(){
- const appIcon = path.join(__dirname,'assets','strikube.ico');
- const win = new BrowserWindow({width:1440,height:900,minWidth:960,minHeight:600,backgroundColor:'#0b0d10',autoHideMenuBar:true,icon:appIcon,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}});
- win.loadFile(path.join(__dirname,'index.html'));
- win.webContents.setWindowOpenHandler(({url})=>{ if(/^https?:/i.test(url)) shell.openExternal(url); return {action:'deny'}; });
+
+const GAME_HTML = path.join(__dirname, 'index.html');
+const PREFERRED_PORT = 41763;
+let localServer = null;
+let localPort = null;
+
+function startLocalGameServer() {
+  return new Promise((resolve, reject) => {
+    localServer = http.createServer((request, response) => {
+      let pathname = '/';
+      try {
+        pathname = new URL(request.url || '/', 'http://127.0.0.1').pathname;
+      } catch (_) {
+        response.writeHead(400);
+        response.end('Bad request');
+        return;
+      }
+
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        response.writeHead(405, { Allow: 'GET, HEAD' });
+        response.end();
+        return;
+      }
+
+      if (pathname !== '/' && pathname !== '/index.html') {
+        response.writeHead(404);
+        response.end('Not found');
+        return;
+      }
+
+      fs.readFile(GAME_HTML, (error, html) => {
+        if (error) {
+          response.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+          response.end('STRIKUBE game file could not be loaded.');
+          return;
+        }
+
+        response.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff'
+        });
+        if (request.method === 'HEAD') response.end();
+        else response.end(html);
+      });
+    });
+
+    const listen = (port) => {
+      const onError = (error) => {
+        localServer.removeListener('listening', onListening);
+        reject(error);
+      };
+      const onListening = () => {
+        localServer.removeListener('error', onError);
+        localPort = localServer.address().port;
+        resolve(localPort);
+      };
+      localServer.once('error', onError);
+      localServer.once('listening', onListening);
+      localServer.listen(port, '127.0.0.1');
+    };
+
+    localServer.on('error', (error) => {
+      if (localPort !== null) console.error('STRIKUBE local server error:', error);
+    });
+
+    localServer.once('error', (error) => {
+      if (error.code === 'EADDRINUSE' && localPort === null) {
+        listen(0);
+      }
+    });
+
+    listen(PREFERRED_PORT);
+  });
 }
-app.whenReady().then(()=>{app.setAppUserModelId('com.raiberx.strikube');createWindow();app.on('activate',()=>{if(BrowserWindow.getAllWindows().length===0)createWindow();});});
-app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit();});
+
+function createWindow(port) {
+  const appIcon = path.join(__dirname, 'assets', 'strikube.ico');
+  const win = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 960,
+    minHeight: 600,
+    backgroundColor: '#0b0d10',
+    autoHideMenuBar: true,
+    icon: appIcon,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  win.loadURL(`http://127.0.0.1:${port}/index.html`);
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  return win;
+}
+
+app.whenReady().then(async () => {
+  try {
+    app.setAppUserModelId('com.raiberx.strikube');
+    const port = await startLocalGameServer();
+    createWindow(port);
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow(port);
+    });
+  } catch (error) {
+    console.error('Unable to start STRIKUBE local server:', error);
+    app.quit();
+  }
+});
+
+app.on('before-quit', () => {
+  if (localServer) {
+    try { localServer.close(); } catch (_) {}
+    localServer = null;
+  }
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});

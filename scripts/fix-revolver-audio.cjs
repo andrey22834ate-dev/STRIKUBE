@@ -123,6 +123,15 @@ if (html.includes(remoteShotOld)) html = html.replace(remoteShotOld, remoteShotN
 
 html = html.replace('function shell(){wg.getWorldPosition(V);burst(V,0xd9a441,1,1.5,.04,1,2)}', 'function shell(){if(!wg||!V)return;wg.getWorldPosition(V);burst(V,0xd9a441,1,1.5,.04,1,2)}');
 
+
+const peerMarker = 'STRIKUBE_FIX12_SHARED_PEER_SERVER';
+if (!html.includes(peerMarker)) {
+  const peerConfigOld = 'const PEER_CFG={debug:0,config:{iceCandidatePoolSize:10,iceServers:[';
+  const peerConfigNew = "/* " + peerMarker + " */const PEER_CFG={debug:0,host:'0.peerjs.com',port:443,path:'/',secure:true,config:{iceCandidatePoolSize:10,iceServers:[";
+  if (!html.includes(peerConfigOld)) throw new Error('Could not find the shared PeerJS configuration');
+  html = html.replace(peerConfigOld, peerConfigNew);
+}
+
 if (!html.includes(marker) || !html.includes('function wakeAudio()') || html.includes('const f=wp[cur].userData.mf') || !html.includes('playShot(cur,w.n);')) {
   throw new Error('Fix11 verification failed');
 }
