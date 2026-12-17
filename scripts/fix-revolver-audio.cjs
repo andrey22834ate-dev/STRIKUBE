@@ -4,90 +4,120 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const indexPath = path.join(root, 'index.html');
 let html = fs.readFileSync(indexPath, 'utf8');
+const marker = 'STRIKUBE_FIX11_REVOLVER_AUDIO';
 
-const marker = 'STRIKUBE_FIX10_GENERATED_REVOLVER_AUDIO';
+const audioCode = \`// \${marker}: native Web Audio buffer, no external file or media element.
+let revolverShotBuffer = null;
+function wakeAudio() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!AC || AC.state === 'closed') AC = new Ctx();
+    if (AC.state === 'suspended') {
+      const resumeResult = AC.resume();
+      if (resumeResult && typeof resumeResult.catch === 'function') resumeResult.catch(() => {});
+    }
+    return AC;
+  } catch (e) { return null; }
+}
+function makeRevolverShotBuffer(ctx) {
+  const rate = ctx.sampleRate || 44100;
+  const duration = 0.42;
+  const count = Math.floor(rate * duration);
+  const buffer = ctx.createBuffer(1, count, rate);
+  const data = buffer.getChannelData(0);
+  let previous = 0;
+  for (let i = 0; i < count; i++) {
+    const t = i / rate;
+    const noise = Math.random() * 2 - 1;
+    const high = noise - previous * 0.82;
+    previous = noise;
+    const crack = high * Math.exp(-t / 0.014);
+    const body = (Math.sin(2 * Math.PI * 92 * t) + 0.30 * Math.sin(2 * Math.PI * 148 * t)) * Math.exp(-t / 0.105);
+    const metal = (Math.sin(2 * Math.PI * 720 * t) + 0.38 * Math.sin(2 * Math.PI * 1160 * t)) * Math.exp(-t / 0.12);
+    const tail = noise * Math.exp(-Math.max(0, t - 0.03) / 0.15);
+    data[i] = Math.max(-1, Math.min(1, 0.43 * crack + 0.37 * body + 0.075 * metal + 0.105 * tail));
+  }
+  return buffer;
+}
+function playRevolverShot() {
+  const shotVolume = Math.max(0, Math.min(1, (cfg.volShot ?? 100) / 100));
+  if (shotVolume <= 0.001) return;
+  try {
+    const ctx = wakeAudio();
+    if (!ctx) throw new Error('Web Audio is unavailable');
+    if (!revolverShotBuffer || revolverShotBuffer.sampleRate !== ctx.sampleRate) {
+      revolverShotBuffer = makeRevolverShotBuffer(ctx);
+    }
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = revolverShotBuffer;
+    gain.gain.setValueAtTime(Math.min(1, mv() * shotVolume * 0.95), ctx.currentTime);
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    source.start(0);
+  } catch (e) {
+    try {
+      nBurst(.075, .42 * shotVolume, 3200, 'highpass', 850);
+      nBurst(.20, .40 * shotVolume, 560, 'lowpass', 85);
+      snd(155, .19, .42 * shotVolume, 'sawtooth', 34);
+      setTimeout(() => snd(760, .045, .085 * shotVolume, 'triangle', 310), 38);
+      setTimeout(() => snd(1120, .035, .045 * shotVolume, 'square', 520), 88);
+    } catch (_) {}
+  }
+}
+\`;
+
 if (!html.includes(marker)) {
-  const pos = html.indexOf('const playStep=');
-  if (pos < 0) throw new Error('Could not locate sound helper insertion point');
-  const helper = [
-    '// ' + marker + ': an offline WAV effect generated locally at runtime.',
-    'let revolverShotAudio = null;',
-    'let revolverShotObjectUrl = null;',
-    'function makeRevolverShotWav() {',
-    '  const rate = 44100, duration = 0.38, count = Math.floor(rate * duration);',
-    '  const buffer = new ArrayBuffer(44 + count * 2), view = new DataView(buffer);',
-    '  const put = (offset, value) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };',
-    "  put(0, 'RIFF'); view.setUint32(4, 36 + count * 2, true); put(8, 'WAVE');",
-    "  put(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);",
-    '  view.setUint16(22, 1, true); view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);',
-    '  view.setUint16(32, 2, true); view.setUint16(34, 16, true); put(36, \'data\'); view.setUint32(40, count * 2, true);',
-    '  let previous = 0;',
-    '  for (let i = 0; i < count; i++) {',
-    '    const t = i / rate, noise = Math.random() * 2 - 1, high = noise - previous * 0.78;',
-    '    previous = noise;',
-    '    const crack = high * Math.exp(-t / 0.017);',
-    '    const body = (Math.sin(2 * Math.PI * 88 * t) + 0.32 * Math.sin(2 * Math.PI * 142 * t)) * Math.exp(-t / 0.095);',
-    '    const metal = (Math.sin(2 * Math.PI * 735 * t) + 0.42 * Math.sin(2 * Math.PI * 1130 * t)) * Math.exp(-t / 0.105);',
-    '    const tail = noise * Math.exp(-Math.max(0, t - 0.035) / 0.13);',
-    '    const sample = Math.max(-1, Math.min(1, 0.34 * crack + 0.34 * body + 0.075 * metal + 0.10 * tail));',
-    '    view.setInt16(44 + i * 2, sample * 32767, true);',
-    '  }',
-    '  return buffer;',
-    '}',
-    'function playRevolverShot() {',
-    '  const volume = Math.max(0, Math.min(1, ((cfg.volMaster ?? 100) / 100) * ((cfg.volShot ?? 100) / 100)));',
-    '  if (volume <= 0.001) return;',
-    '  try {',
-    '    if (!revolverShotAudio) {',
-    "      const blob = new Blob([makeRevolverShotWav()], { type: 'audio/wav' });",
-    '      revolverShotObjectUrl = URL.createObjectURL(blob);',
-    '      revolverShotAudio = new Audio(revolverShotObjectUrl);',
-    "      revolverShotAudio.preload = 'auto';",
-    '    }',
-    '    revolverShotAudio.volume = volume;',
-    '    try { revolverShotAudio.pause(); revolverShotAudio.currentTime = 0; } catch (e) {}',
-    '    const result = revolverShotAudio.play();',
-    "    if (result && typeof result.catch === 'function') result.catch(() => playRevolverShotFallback(volume));",
-    '  } catch (e) { playRevolverShotFallback(volume); }',
-    '}',
-    'function playRevolverShotFallback(volume) {',
-    '  const k = Math.max(0, Math.min(1, volume));',
-    "  nBurst(.075, .40 * k, 3200, 'highpass', 850);",
-    "  nBurst(.20, .42 * k, 560, 'lowpass', 85);",
-    "  snd(155, .19, .42 * k, 'sawtooth', 34);",
-    "  setTimeout(() => snd(760, .045, .085 * k, 'triangle', 310), 38);",
-    "  setTimeout(() => snd(1120, .035, .045 * k, 'square', 520), 88);",
-    '}',
-    ''
-  ].join('\n');
-  html = html.slice(0, pos) + helper + html.slice(pos);
+  const fix10Start = html.indexOf('// STRIKUBE_FIX10_GENERATED_REVOLVER_AUDIO');
+  const playStepPos = html.indexOf('const playStep=');
+  if (playStepPos < 0) throw new Error('Could not locate audio helper insertion point');
+  if (fix10Start >= 0) html = html.slice(0, fix10Start) + audioCode + html.slice(playStepPos);
+  else html = html.slice(0, playStepPos) + audioCode + html.slice(playStepPos);
 }
 
-const start = html.indexOf('function playShot(');
-const end = html.indexOf('function playKnifeSlash(', start);
-if (start < 0 || end < 0) throw new Error('Could not locate playShot()');
-const replacement = [
-  'function playShot(w, name) {',
-  '  wakeAudio();',
-  "  if (w === 1 || /revolver|револьвер/i.test(String(name || ''))) { playRevolverShot(); return; }",
-  '  if (w === 2) {',
-  "    snd(115, .22, .28, 'sawtooth', 26); nBurst(.34, .24, 1800, 'lowpass', 240);",
-  "    setTimeout(() => snd(680, .045, .07, 'square', 420), 360);",
-  "    setTimeout(() => snd(880, .05, .07, 'triangle', 1150), 490);",
-  '  } else {',
-  "    snd(150, .09, .15, 'sawtooth', 42); nBurst(.09, .15, 2600, 'bandpass', 900);",
-  '  }',
-  '}',
-  ''
-].join('\n');
-html = html.slice(0, start) + replacement + html.slice(end);
-
-if (html.includes('setTimeout(shell,420);playShot(cur)')) {
-  html = html.replace('setTimeout(shell,420);playShot(cur)', 'setTimeout(shell,420);playShot(cur,w.n)');
+const startShot = html.indexOf('function playShot(');
+const endShot = html.indexOf('function playKnifeSlash(', startShot);
+if (startShot < 0 || endShot < 0) throw new Error('Could not locate playShot()');
+const shotFunction = \`function playShot(w, name) {
+  try { wakeAudio(); } catch (e) {}
+  if (w === 1 || /revolver|револьвер/i.test(String(name || ''))) {
+    playRevolverShot();
+    return;
+  }
+  if (w === 2) {
+    snd(115, .22, .28, 'sawtooth', 26); nBurst(.34, .24, 1800, 'lowpass', 240);
+    setTimeout(() => snd(680, .045, .07, 'square', 420), 360);
+    setTimeout(() => snd(880, .05, .07, 'triangle', 1150), 490);
+  } else {
+    snd(150, .09, .15, 'sawtooth', 42); nBurst(.09, .15, 2600, 'bandpass', 900);
+  }
 }
-const remoteOld = "if(e.k==='t'){const a=e.a.slice();if(e.by===myId)a[1]-=.15;tracer(a,e.b,tcol(e.by));const s=ents[e.by];if(s){s.kick=1;const fireW=(e.w===undefined?s.w:e.w),f=s.gs[fireW]&&s.gs[fireW].userData.mf;if(f){f.visible=true;setTimeout(()=>f.visible=false,78)}}}";
-const remoteNew = "if(e.k==='t'){const a=e.a.slice();if(e.by===myId)a[1]-=.15;tracer(a,e.b,tcol(e.by));const s=ents[e.by];if(s){s.kick=1;const fireW=(e.w===undefined?s.w:e.w),f=s.gs[fireW]&&s.gs[fireW].userData.mf;if(f){f.visible=true;setTimeout(()=>f.visible=false,78)}}if(e.by!==myId)playShot(e.w)}";
-if (html.includes(remoteOld) && !html.includes('if(e.by!==myId)playShot(e.w)')) html = html.replace(remoteOld, remoteNew);
+\`;
+html = html.slice(0, startShot) + shotFunction + html.slice(endShot);
 
+const ammoTail = 'ammo[cur]--;nx=now()+w.rate;kick=1;sh=w.rec*25;pitch+=w.rec*(scoped&&cur===2?.5:1);yaw+=(Math.random()-.5)*w.rec;';
+if (!html.includes(ammoTail)) throw new Error('Could not locate weapon fire start');
+if (!html.slice(html.indexOf(ammoTail), html.indexOf(ammoTail) + ammoTail.length + 40).includes('playShot(cur,w.n)')) {
+  html = html.replace(ammoTail, ammoTail + 'playShot(cur,w.n);');
+}
+
+const firePattern = /send\(\{t:'s',o:\[o\.x,o\.y,o\.z\],d:\[d\.x,d\.y,d\.z\],w:cur\}\);\s*const f=wp\[cur\]\.userData\.mf;f\.visible=true;setTimeout\(\(\)=>f\.visible=false,45\);lastShot=now\(\);fl2\.intensity=3;setTimeout\(\(\)=>fl2\.intensity=0,50\);setTimeout\(shell,420\);playShot\(cur(?:,w\.n)?\)\}/;
+if (firePattern.test(html)) {
+  html = html.replace(firePattern, \`send({t:'s',o:[o.x,o.y,o.z],d:[d.x,d.y,d.z],w:cur});
+  const gun=wp[cur],muzzle=gun&&gun.userData&&gun.userData.mf;if(muzzle){muzzle.visible=true;setTimeout(()=>{muzzle.visible=false},45)}lastShot=now();if(fl2){fl2.intensity=3;setTimeout(()=>{fl2.intensity=0},50)}if(typeof shell==='function')setTimeout(shell,420)}\`);
+} else if (html.includes('const f=wp[cur].userData.mf')) {
+  throw new Error('Found unsafe muzzle flash expression, but could not replace fire() tail');
+}
+
+const remoteShotOld = "if(e.k==='t'){const a=e.a.slice();if(e.by===myId)a[1]-=.15;tracer(a,e.b,tcol(e.by));const s=ents[e.by];if(s){s.kick=1;const fireW=(e.w===undefined?s.w:e.w),f=s.gs[fireW]&&s.gs[fireW].userData.mf;if(f){f.visible=true;setTimeout(()=>f.visible=false,78)}}}";
+const remoteShotNew = "if(e.k==='t'){const a=e.a.slice();if(e.by===myId)a[1]-=.15;tracer(a,e.b,tcol(e.by));const s=ents[e.by];if(s){s.kick=1;const fireW=(e.w===undefined?s.w:e.w),rg=s.gs[fireW],f=rg&&rg.userData&&rg.userData.mf;if(f){f.visible=true;setTimeout(()=>{f.visible=false},78)}}if(e.by!==myId)playShot(e.w)}";
+if (html.includes(remoteShotOld)) html = html.replace(remoteShotOld, remoteShotNew);
+
+html = html.replace('function shell(){wg.getWorldPosition(V);burst(V,0xd9a441,1,1.5,.04,1,2)}', 'function shell(){if(!wg||!V)return;wg.getWorldPosition(V);burst(V,0xd9a441,1,1.5,.04,1,2)}');
+
+if (!html.includes(marker) || !html.includes('function wakeAudio()') || html.includes('const f=wp[cur].userData.mf') || !html.includes('playShot(cur,w.n);')) {
+  throw new Error('Fix11 verification failed');
+}
 fs.writeFileSync(indexPath, html, 'utf8');
-console.log('Applied Fix10 generated revolver audio:', indexPath);
+console.log('STRIKUBE Fix11: revolver audio, Web Audio wake-up, fire() and muzzle-flash guards applied.');
