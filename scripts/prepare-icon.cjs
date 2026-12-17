@@ -4,7 +4,7 @@ const path = require('node:path');
 async function main() {
   const root = path.resolve(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  const match = html.match(/<link\\s+rel=["']icon["'][^>]*href=["']data:image\\/png;base64,([^"']+)["'][^>]*>/i);
+  const match = html.match(/<link\s+rel=["']icon["'][^>]*href=["']data:image\/png;base64,([^"']+)["'][^>]*>/i);
   if (!match) {
     throw new Error('Embedded STRIKUBE PNG icon was not found in index.html');
   }
