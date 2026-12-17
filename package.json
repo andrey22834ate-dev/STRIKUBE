@@ -6,11 +6,12 @@
   "author": "Raiberx",
   "license": "UNLICENSED",
   "scripts": {
-    "build:win": "electron-builder --win portable --x64"
+    "build:win": "node scripts/prepare-icon.cjs && electron-builder --win portable --x64"
   },
   "devDependencies": {
     "electron": "45.8.0",
-    "electron-builder": "26.18.1"
+    "electron-builder": "26.18.1",
+    "png-to-ico": "3.0.2"
   },
   "build": {
     "appId": "com.raiberx.strikube",
@@ -20,7 +21,8 @@
     },
     "files": [
       "index.html",
-      "main.cjs"
+      "main.cjs",
+      "assets/strikube.ico"
     ],
     "win": {
       "target": [
@@ -31,7 +33,8 @@
           ]
         }
       ],
-      "artifactName": "STRIKUBE.exe"
+      "artifactName": "STRIKUBE.exe",
+      "icon": "assets/strikube.ico"
     },
     "portable": {
       "artifactName": "STRIKUBE.exe"
