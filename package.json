@@ -1,0 +1,40 @@
+{
+  "name": "strikube-tactical-arena",
+  "version": "1.0.0",
+  "description": "STRIKUBE Tactical Arena by Raiberx",
+  "main": "main.cjs",
+  "author": "Raiberx",
+  "license": "UNLICENSED",
+  "scripts": {
+    "build:win": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "45.8.0",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "com.raiberx.strikube",
+    "productName": "STRIKUBE Tactical Arena",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "main.cjs"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "STRIKUBE.exe"
+    },
+    "portable": {
+      "artifactName": "STRIKUBE.exe"
+    }
+  }
+}
