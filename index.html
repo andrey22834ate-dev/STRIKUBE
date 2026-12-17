@@ -1965,7 +1965,7 @@ $('botskill_akr').onchange=()=>syncBotSkill(+$('botskill_akr').value);
 if(STRIKUBE_PREFS.autoMap)selectMap(-1,true);else selectMap(curMap,true);
 function startLocal(){const skillSelect=gameMode==='akr_deagle'?'botskill_akr':'botskill';S.setBotSkill(+$(skillSelect).value);if(autoMap)selectMap(Math.random()*4|0,true);lockMapUI(true);myId=S.join(nameV());send=m=>m.t==='i'?S.input(myId,m):S.shoot(myId,m.o,m.d,m.w,m.a);
  if(tickTimer)clearInterval(tickTimer);tickTimer=setInterval(()=>{const s=S.tick(.05);onSnap(s);conns.forEach(c=>c.open&&c.send({t:'S',...s}))},50)}
-const PEER_CFG={debug:0,config:{iceCandidatePoolSize:10,iceServers:[
+/* STRIKUBE_FIX12_SHARED_PEER_SERVER */const PEER_CFG={debug:0,host:'0.peerjs.com',port:443,path:'/',secure:true,config:{iceCandidatePoolSize:10,iceServers:[
  {urls:'stun:stun.l.google.com:19302'},
  {urls:'stun:stun1.l.google.com:19302'},
  {urls:'stun:stun.cloudflare.com:3478'},
