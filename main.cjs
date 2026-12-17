@@ -26,6 +26,12 @@ function startLocalGameServer() {
         return;
       }
 
+      if (pathname === '/favicon.ico') {
+        response.writeHead(204);
+        response.end();
+        return;
+      }
+
       if (pathname !== '/' && pathname !== '/index.html') {
         response.writeHead(404);
         response.end('Not found');
@@ -49,32 +55,33 @@ function startLocalGameServer() {
       });
     });
 
-    const listen = (port) => {
-      const onError = (error) => {
+    localServer.on('error', error => {
+      console.error('STRIKUBE local server error:', error);
+    });
+
+    const tryListen = (port, allowFallback) => {
+      const onError = error => {
         localServer.removeListener('listening', onListening);
-        reject(error);
+        localServer.removeListener('error', onError);
+        if (allowFallback && error.code === 'EADDRINUSE') {
+          tryListen(0, false);
+        } else {
+          reject(error);
+        }
       };
+
       const onListening = () => {
         localServer.removeListener('error', onError);
         localPort = localServer.address().port;
         resolve(localPort);
       };
+
       localServer.once('error', onError);
       localServer.once('listening', onListening);
       localServer.listen(port, '127.0.0.1');
     };
 
-    localServer.on('error', (error) => {
-      if (localPort !== null) console.error('STRIKUBE local server error:', error);
-    });
-
-    localServer.once('error', (error) => {
-      if (error.code === 'EADDRINUSE' && localPort === null) {
-        listen(0);
-      }
-    });
-
-    listen(PREFERRED_PORT);
+    tryListen(PREFERRED_PORT, true);
   });
 }
 
@@ -95,6 +102,8 @@ function createWindow(port) {
     }
   });
 
+  // A loopback origin is a trusted local origin, so Chromium WebRTC/PeerJS
+  // works in the packaged EXE while keeping the game files local.
   win.loadURL(`http://127.0.0.1:${port}/index.html`);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/i.test(url)) shell.openExternal(url);
