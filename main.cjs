@@ -5,6 +5,9 @@ const path = require('path');
 
 const GAME_HTML = path.join(__dirname, 'index.html');
 const PREFERRED_PORT = 41763;
+
+// Keep the temporary all-skins test EXE inventory separate from normal STRIKUBE saves.
+app.setPath('userData', path.join(app.getPath('appData'), 'STRIKUBE-Test-All-Skins'));
 let localServer = null;
 let localPort = null;
 
@@ -93,6 +96,7 @@ function createWindow(port) {
     minWidth: 960,
     minHeight: 600,
     backgroundColor: '#0b0d10',
+    title: 'STRIKUBE — ALL SKINS TEST',
     autoHideMenuBar: true,
     icon: appIcon,
     webPreferences: {
