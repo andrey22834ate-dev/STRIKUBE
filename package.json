@@ -6,7 +6,7 @@
   "author": "Raiberx",
   "license": "UNLICENSED",
   "scripts": {
-    "build:win": "node scripts/prepare-icon.cjs && electron-builder --win portable --x64"
+    "build:win": "node scripts/fix-revolver-audio.cjs && node scripts/prepare-icon.cjs && electron-builder --win portable --x64"
   },
   "devDependencies": {
     "electron": "45.8.0",
