@@ -1,0 +1,24 @@
+name: Build STRIKUBE HTML
+
+on:
+  push:
+    branches: [online/render-websocket]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare HTML file
+        run: cp index.html STRIKUBE.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STRIKUBE-HTML
+          path: STRIKUBE.html
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
