@@ -655,7 +655,6 @@ const s={p:[...act(),...N].map(e=>[e.id,e.x,e.y,e.z,e.yaw,e.hp,e.name,e.kills,e.
 return{B,push,floor,join,leave,input,shoot,tick,setNoBot:v=>{noBot=v?1:0},setBotSkill:v=>{botSkill=Math.max(0,Math.min(3,v|0))}}}
 </script>
 
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
@@ -965,13 +964,13 @@ let autoMap=false;
 const MNAMES=['БЛОКИ 6.6 (LEGO)','ЗАМОК','ДВОР (AIM)','БЕЛЫЙ КУБ'];
 function lockMapUI(on){const el=$('maps'),nt=$('mapnote');if(el){el.classList.toggle('locked',!!on);el.style.display=on?'none':'flex'}if(nt){nt.style.display=on?'block':'none';if(on)nt.textContent='КАРТА: '+MNAMES[curMap]+' (ЗАФИКСИРОВАНА)'}}
 function selectMap(idx,force=false){
- if(!force&&(started||peer))return;
+ if(!force&&(started||roomSocket))return;
  if(idx===-1){autoMap=true;document.querySelectorAll('#maps .mc').forEach(el=>el.classList.toggle('on',+el.dataset.m===-1));persistPlayPrefs();return}
  autoMap=false;buildMap(idx);
  document.querySelectorAll('#maps .mc').forEach(el=>el.classList.toggle('on',+el.dataset.m===idx));persistPlayPrefs();
 }
-document.querySelectorAll('#maps .mc').forEach(el=>el.onclick=()=>{selectMap(+el.dataset.m);if(!started&&!peer){started=true;startLocal();lock()}});
-$('btn_automap').onclick=()=>{selectMap(-1);if(!started&&!peer){started=true;startLocal();lock()}};
+document.querySelectorAll('#maps .mc').forEach(el=>el.onclick=()=>{selectMap(+el.dataset.m);if(!started&&!roomSocket){started=true;startLocal();lock()}});
+$('btn_automap').onclick=()=>{selectMap(-1);if(!started&&!roomSocket){started=true;startLocal();lock()}};
 function setGameMode(mode){
  const next=mode==='akr_deagle'?'akr_deagle':'classic';
  if(gameMode===next)return;
@@ -1912,12 +1911,12 @@ function fire(alt){const w=W[cur];if(!locked||dead||rel||now()<nx)return;
  send({t:'s',o:[o.x,o.y,o.z],d:[d.x,d.y,d.z],w:cur});
  const f=wp[cur].userData.mf;f.visible=true;setTimeout(()=>f.visible=false,45);lastShot=now();fl2.intensity=3;setTimeout(()=>fl2.intensity=0,50);setTimeout(shell,420);playShot(cur)}
 
-let send=()=>{},peer=null,conns=[],tickTimer=null;
+let send=()=>{},roomSocket=null,conns=[],tickTimer=null,hostRemoteId=null,hostRemoteConn=null,quickMatchRole=null;
 function leaveMatch(){
  if(tickTimer){clearInterval(tickTimer);tickTimer=null}
  if(mmTimer){clearTimeout(mmTimer);mmTimer=null}
- if(peer){try{peer.destroy()}catch(e){}peer=null}
- conns=[];started=false;myId=null;dead=false;scoped=false;sc=false;md=false;send=()=>{};
+ if(roomSocket){try{roomSocket.close()}catch(e){}roomSocket=null}
+ hostRemoteId=null;hostRemoteConn=null;quickMatchRole=null;conns=[];started=false;myId=null;dead=false;scoped=false;sc=false;md=false;send=()=>{};
  for(const k in ents){scene.remove(ents[k].g);delete ents[k]}
  for(const t of trs)scene.remove(t.l);trs.length=0;
  $('kf').innerHTML='';$('dd').style.display='none';$('bn').style.display='none';$('scope').style.display='none';$('rc').style.display='none';
@@ -1956,7 +1955,7 @@ document.addEventListener('pointerlockerror',onLockFail);
 const lock=()=>{document.querySelectorAll('.mo').forEach(e=>e.style.display='none');$('ov').style.display='none';
  if(isMob){enterFS();locked=true;$('mob').classList.add('on');if($('aim_hint'))$('aim_hint').style.display='none'}
  else{try{const pr=R.domElement.requestPointerLock();if(pr&&typeof pr.catch==='function')pr.catch(()=>onLockFail())}catch(e){onLockFail()}}};
-function fail(t){started=false;if(peer){try{peer.destroy()}catch(e){}peer=null}conns=[];lockMapUI(false);$('ov').style.display='flex';document.querySelectorAll('.mo').forEach(e=>e.style.display='');if($('aim_hint'))$('aim_hint').style.display='none';$('mm_cancel').style.display='none';$('mm_find').style.display='block';$('qcan').style.display='none';$('qplay').style.display='block';st(t)}
+function fail(t){started=false;if(mmTimer){clearTimeout(mmTimer);mmTimer=null}if(roomSocket){try{roomSocket.close()}catch(e){}roomSocket=null}hostRemoteId=null;hostRemoteConn=null;quickMatchRole=null;conns=[];lockMapUI(false);$('ov').style.display='flex';document.querySelectorAll('.mo').forEach(e=>e.style.display='');if($('aim_hint'))$('aim_hint').style.display='none';$('mm_cancel').style.display='none';$('mm_find').style.display='block';$('qcan').style.display='none';$('qplay').style.display='block';st(t)}
 function ready(t){st(t);$('go').textContent='ПРОДОЛЖИТЬ';$('go').style.display='block';$('lv').style.display='block';$('xx').style.display='block';$('rc').style.display='block';lock()}
 function syncBotSkill(v){const n=Math.max(0,Math.min(3,v|0));$('botskill').value=String(n);$('botskill_akr').value=String(n);S.setBotSkill(n);persistPlayPrefs()}
 if(Number.isInteger(STRIKUBE_PREFS.botSkill)){const bs=String(Math.max(0,Math.min(3,STRIKUBE_PREFS.botSkill)));$('botskill').value=bs;$('botskill_akr').value=bs;}
@@ -1965,86 +1964,169 @@ $('botskill_akr').onchange=()=>syncBotSkill(+$('botskill_akr').value);
 if(STRIKUBE_PREFS.autoMap)selectMap(-1,true);else selectMap(curMap,true);
 function startLocal(){const skillSelect=gameMode==='akr_deagle'?'botskill_akr':'botskill';S.setBotSkill(+$(skillSelect).value);if(autoMap)selectMap(Math.random()*4|0,true);lockMapUI(true);myId=S.join(nameV());send=m=>m.t==='i'?S.input(myId,m):S.shoot(myId,m.o,m.d,m.w,m.a);
  if(tickTimer)clearInterval(tickTimer);tickTimer=setInterval(()=>{const s=S.tick(.05);onSnap(s);conns.forEach(c=>c.open&&c.send({t:'S',...s}))},50)}
-/* STRIKUBE_FIX12_SHARED_PEER_SERVER */const PEER_CFG={debug:0,host:'0.peerjs.com',port:443,path:'/',secure:true,config:{iceCandidatePoolSize:10,iceServers:[
- {urls:'stun:stun.l.google.com:19302'},
- {urls:'stun:stun1.l.google.com:19302'},
- {urls:'stun:stun.cloudflare.com:3478'},
- {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
- {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
- {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}
-]}};
-function onlineReady(){if(location.protocol!=='https:'&&location.hostname!=='localhost'&&location.hostname!=='127.0.0.1'){fail('Для онлайн-игры откройте STRIKUBE по HTTPS-ссылке. Через файл на телефоне WebRTC не подключается.');return false}if(typeof Peer==='undefined'||!window.RTCPeerConnection){fail('Браузер не загрузил WebRTC. Проверьте интернет и обновите страницу.');return false}return true}
-function hostRoom(){if(!onlineReady())return;if(autoMap)selectMap(Math.random()*4|0,true);lockMapUI(true);
- const code=String(1000+Math.random()*9000|0);st('Создаю комнату…');peer=new Peer('awplego-'+code,PEER_CFG);
- peer.on('open',()=>{startLocal();$('rc').textContent='КОД КОМНАТЫ: '+code;ready('Комната '+code+'. Назовите код другу — пока его нет, играете с ботом')});
- peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();hostRoom()}else fail('Ошибка сети: '+e.type)});
- peer.on('connection',c=>{conns.push(c);let id=null;
-  c.on('data',m=>{if(m.t==='j'){if(id===null)id=S.join(m.n);c.send(id===null?{t:'x'}:{t:'w',id,map:curMap,gameMode})}else if(id!==null){m.t==='i'?S.input(id,m):S.shoot(id,m.o,m.d,m.w,m.a)}});
-  c.on('close',()=>{conns=conns.filter(q=>q!==c);if(id!==null)S.leave(id)})})}
-function joinRoom(code){if(!onlineReady())return;lockMapUI(true);st('Подключаюсь…');peer=new Peer(PEER_CFG);let to=null;
- peer.on('open',()=>{const c=peer.connect('awplego-'+code,{reliable:true});to=setTimeout(()=>fail('Комната не найдена или нет связи'),16000);
-  c.on('open',()=>{clearTimeout(to);c.send({t:'j',n:nameV()});send=m=>c.open&&c.send(m)});
-  c.on('data',m=>{if(m.t==='w'){clearTimeout(to);myId=m.id;if(m.gameMode)setGameMode(m.gameMode);if(m.map!==undefined)selectMap(m.map,true);lockMapUI(true);$('rc').textContent='КОД КОМНАТЫ: '+code;ready('Подключено! Вы играете за T')}else if(m.t==='x'){clearTimeout(to);fail('Комната занята (уже 2 игрока)')}else onSnap(m)});
-  c.on('close',()=>{clearTimeout(to);st('Соединение потеряно')});
-  c.on('error',()=>{clearTimeout(to);fail('Ошибка P2P-соединения')})});
- peer.on('error',e=>{clearTimeout(to);fail(e.type==='peer-unavailable'?'Комната с таким кодом не найдена':'Ошибка сети: '+e.type)})}
+/* STRIKUBE_RENDER_WEBSOCKET_ONLINE */
+const ONLINE_WS_URL='wss://strikube-online-raiberx.onrender.com';
+function onlineReady(){
+ if(location.protocol!=='https:'&&location.hostname!=='localhost'&&location.hostname!=='127.0.0.1'){fail('Для онлайн-игры откройте STRIKUBE по HTTPS-ссылке.');return false}
+ if(typeof WebSocket==='undefined'){fail('Этот браузер не поддерживает WebSocket.');return false}
+ return true
+}
+function connectOnline(path,handlers={}){
+ let ws=null,closed=false,connectedOnce=false,heartbeat=null,retryTimer=null;
+ const deadline=Date.now()+90000;
+ const api={
+  send(value){if(!ws||ws.readyState!==WebSocket.OPEN)return false;try{ws.send(JSON.stringify(value));return true}catch(e){return false}},
+  close(){closed=true;if(retryTimer)clearTimeout(retryTimer);if(heartbeat)clearInterval(heartbeat);if(ws){const old=ws;ws=null;try{old.close(1000,'Client left')}catch(e){}}}
+ };
+ function connect(){
+  if(closed)return;
+  try{ws=new WebSocket(ONLINE_WS_URL+path)}catch(e){retry();return}
+  ws.onopen=()=>{
+   connectedOnce=true;
+   if(heartbeat)clearInterval(heartbeat);
+   heartbeat=setInterval(()=>api.send({t:'ping'}),25000);
+   if(handlers.open)handlers.open();
+  };
+  ws.onmessage=event=>{
+   let packet;try{packet=JSON.parse(event.data)}catch(e){return}
+   if(packet&&packet.t==='pong')return;
+   if(handlers.message)handlers.message(packet);
+  };
+  ws.onerror=()=>{};
+  ws.onclose=()=>{
+   if(heartbeat)clearInterval(heartbeat);heartbeat=null;
+   if(closed)return;
+   if(!connectedOnce&&Date.now()<deadline){if(handlers.retry)handlers.retry();retryTimer=setTimeout(connect,3000)}
+   else if(handlers.close)handlers.close();
+  };
+ }
+ function retry(){
+  if(closed)return;
+  if(Date.now()<deadline){if(handlers.retry)handlers.retry();retryTimer=setTimeout(connect,3000)}
+  else if(handlers.close)handlers.close();
+ }
+ connect();
+ return api;
+}
+function hostReceive(m){
+ if(m.t==='j'){
+  if(hostRemoteId===null)hostRemoteId=S.join(m.n);
+  if(!hostRemoteConn){hostRemoteConn={open:true,send:message=>roomSocket&&roomSocket.send(message)};conns.push(hostRemoteConn)}
+  hostRemoteConn.send(hostRemoteId===null?{t:'x'}:{t:'w',id:hostRemoteId,map:curMap,gameMode});
+  if(quickMatchRole==='host'&&hostRemoteId!==null){
+   $('qcan').style.display='none';$('mm_cancel').style.display='none';
+   $('rc').textContent='БЫСТРЫЙ МАТЧ (1v1)';$('rc').style.display='block';
+   ready('Соперник найден!');lock();
+  }
+ }else if(m.t==='left'){
+  if(hostRemoteId!==null)S.leave(hostRemoteId);
+  hostRemoteId=null;
+  if(hostRemoteConn){hostRemoteConn.open=false;conns=conns.filter(q=>q!==hostRemoteConn);hostRemoteConn=null}
+  st('Соперник отключился');
+ }else if(hostRemoteId!==null){
+  m.t==='i'?S.input(hostRemoteId,m):S.shoot(hostRemoteId,m.o,m.d,m.w,m.a);
+ }
+}
+function acceptGuest(m,caption,roomTitle){
+ if(m.t==='w'){
+  myId=m.id;if(m.gameMode)setGameMode(m.gameMode);if(m.map!==undefined)selectMap(m.map,true);
+  lockMapUI(true);$('rc').textContent=roomTitle;$('rc').style.display='block';ready(caption);
+ }else if(m.t==='x'){
+  fail('Комната занята или не найдена (максимум 2 игрока)');
+ }else if(m.t==='left'){
+  st('Соперник отключился');
+ }else if(m.t==='S'||m.p||m.e){
+  onSnap(m);
+ }
+}
+function hostRoom(){
+ if(!onlineReady())return;
+ if(autoMap)selectMap(Math.random()*4|0,true);
+ lockMapUI(true);
+ let attempts=0;
+ const create=()=>{
+  if(attempts>=10){fail('Не удалось создать комнату. Попробуйте ещё раз.');return}
+  const code=String(1000+Math.random()*9000|0);
+  st('Подключаюсь к игровому серверу…');
+  hostRemoteId=null;hostRemoteConn=null;conns=[];
+  roomSocket=connectOnline('/ws/room/'+code+'?role=host',{
+   retry:()=>st('Запускаю сервер…'),
+   message:m=>{
+    if(m.t==='host'){
+     startLocal();$('rc').textContent='КОД КОМНАТЫ: '+code;
+     ready('Комната '+code+'. Назовите код другу — пока его нет, играете с ботом');
+    }else if(m.t==='x'){
+     if(roomSocket)roomSocket.close();attempts++;setTimeout(create,100);
+    }else hostReceive(m);
+   },
+   close:()=>{if(started)st('Соединение с сервером потеряно')}
+  });
+ };
+ create();
+}
+function joinRoom(code){
+ if(!onlineReady())return;
+ lockMapUI(true);st('Подключаюсь к комнате…');
+ let responseTimer=null;
+ roomSocket=connectOnline('/ws/room/'+code+'?role=join',{
+  open:()=>{
+   send=m=>roomSocket&&roomSocket.send(m);
+   roomSocket.send({t:'j',n:nameV()});
+   responseTimer=setTimeout(()=>fail('Сервер не ответил. Проверьте код комнаты.'),25000);
+  },
+  retry:()=>st('Подключаюсь к серверу…'),
+  message:m=>{
+   if(m.t==='guest')return;
+   if(m.t==='w'){if(responseTimer)clearTimeout(responseTimer);acceptGuest(m,'Подключено! Вы играете за T','КОД КОМНАТЫ: '+code)}
+   else if(m.t==='x'){if(responseTimer)clearTimeout(responseTimer);fail('Комната занята или не найдена (максимум 2 игрока)')}
+   else if(m.t==='left'){if(responseTimer)clearTimeout(responseTimer);st('Соперник отключился')}
+   else onSnap(m);
+  },
+  close:()=>{if(responseTimer)clearTimeout(responseTimer);if(started)st('Соединение потеряно')}
+ });
+}
 let mmTimer=null,mmCancelled=false;
-function cancelMM(){mmCancelled=true;if(mmTimer){clearTimeout(mmTimer);mmTimer=null}if(peer&&!started){try{peer.destroy()}catch(e){}peer=null}conns=[];if(!started)lockMapUI(false);$('qcan').style.display='none';$('qplay').style.display='block';$('mm_cancel').style.display='none';$('mm_find').style.display='block';st('')}
+function cancelMM(){
+ mmCancelled=true;if(mmTimer){clearTimeout(mmTimer);mmTimer=null}
+ if(roomSocket&&!started){try{roomSocket.close()}catch(e){}roomSocket=null}
+ hostRemoteId=null;hostRemoteConn=null;quickMatchRole=null;conns=[];
+ if(!started)lockMapUI(false);
+ $('qcan').style.display='none';$('qplay').style.display='block';$('mm_cancel').style.display='none';$('mm_find').style.display='block';st('');
+}
 $('qcan').onclick=cancelMM;
 function findMatch(){
  if(started)return;
  if(!onlineReady())return;
- mmCancelled=false;lockMapUI(true);$('qplay').style.display='none';$('qcan').style.display='block';$('mm_find').style.display='none';$('mm_cancel').style.display='block';
- st('Поиск соперника онлайн…');
- const SLOTS=5,queueBase='awplego-mm-'+gameMode+'-'+(autoMap?'any':curMap)+'-lobby-'; function tryHost(slot){
-  if(started||mmCancelled)return;
-  if(autoMap)selectMap(Math.random()*4|0,true);
-  st('Ожидание соперника (слот '+(slot+1)+')…');
-  const qId=queueBase+slot;
-  const hp=new Peer(qId,PEER_CFG);peer=hp;
-  hp.on('open',()=>{
-   hp.on('connection',conn=>{
-    if(started||mmCancelled){try{conn.send({t:'x'});conn.close()}catch(e){}return}
-    started=true;S.setNoBot(1);conns.push(conn);$('qcan').style.display='none';$('mm_cancel').style.display='none';
-    let id=null;
-    conn.on('data',m=>{if(m.t==='j'){if(id===null)id=S.join(m.n);conn.send(id===null?{t:'x'}:{t:'w',id,map:curMap,gameMode});if(id!==null){startLocal();ready('Соперник найден!');lock()}}else if(id!==null){m.t==='i'?S.input(id,m):S.shoot(id,m.o,m.d,m.w,m.a)}});
-    conn.on('close',()=>{conns=conns.filter(q=>q!==conn);if(id!==null)S.leave(id);st('Соперник отключился')});
-   });
-  });
-  hp.on('error',e=>{
-   try{hp.destroy()}catch(_){}
-   if(mmCancelled||started)return;
-   if(e.type==='unavailable-id')tryConnect((slot+1)%SLOTS,slot+1);
-   else cancelMM();
-  });
- }
- function tryConnect(slot,attempts){
-  if(started||mmCancelled)return;
-  if(attempts>=SLOTS){tryHost(0);return}
-  const qId=queueBase+slot;
-  const p=new Peer(PEER_CFG);peer=p;
-  let settled=false;
-  const nextAsHost=()=>{if(settled||started||mmCancelled)return;settled=true;clearTimeout(mmTimer);try{p.destroy()}catch(e){}tryHost(slot)};
-  const nextSlot=()=>{if(settled||started||mmCancelled)return;settled=true;clearTimeout(mmTimer);try{p.destroy()}catch(e){}tryConnect(slot+1,attempts+1)};
-  p.on('open',()=>{
-   const c=p.connect(qId,{reliable:true});
-   mmTimer=setTimeout(nextAsHost,5500);
-   c.on('open',()=>{
-    if(settled||mmCancelled){try{c.close()}catch(e){}return}
-    clearTimeout(mmTimer);c.send({t:'j',n:nameV()});
-    
-    send=m=>c.open&&c.send(m);
-   });
-   c.on('data',m=>{
-    if(m.t==='w'){settled=true;started=true;$('qcan').style.display='none';$('mm_cancel').style.display='none';myId=m.id;if(m.gameMode)setGameMode(m.gameMode);if(m.map!==undefined)selectMap(m.map,true);lockMapUI(true);$('rc').textContent='БЫСТРЫЙ МАТЧ (1v1)';$('rc').style.display='block';ready('Соперник найден!');lock()}
-    else if(m.t==='x'){nextSlot()}
-    else onSnap(m);
-   });
-   c.on('close',()=>{if(started)st('Соединение потеряно')});
-  });
-  p.on('error',e=>{if(e.type==='peer-unavailable')nextAsHost();else nextSlot()});
- }
- tryConnect(0,0);
+ mmCancelled=false;quickMatchRole=null;lockMapUI(true);
+ $('qplay').style.display='none';$('qcan').style.display='block';$('mm_find').style.display='none';$('mm_cancel').style.display='block';
+ st('Подключаюсь к поиску соперника…');
+ const queueMap=autoMap?'any':String(curMap);
+ const path='/ws/quick?mode='+encodeURIComponent(gameMode)+'&map='+encodeURIComponent(queueMap);
+ mmTimer=setTimeout(()=>{if(!started&&!mmCancelled)fail('Соперник не найден. Попробуйте позже.')},180000);
+ roomSocket=connectOnline(path,{
+  retry:()=>st('Запускаю сервер…'),
+  open:()=>st('Поиск соперника онлайн…'),
+  message:m=>{
+   if(mmCancelled)return;
+   if(m.t==='waiting'){st('Ожидание соперника…');return}
+   if(m.t==='matched'){
+    if(mmTimer){clearTimeout(mmTimer);mmTimer=null}
+    started=true;quickMatchRole=m.role;
+    $('qcan').style.display='none';$('mm_cancel').style.display='none';
+    if(m.role==='host'){
+     S.setNoBot(1);startLocal();
+     $('rc').textContent='БЫСТРЫЙ МАТЧ (1v1)';$('rc').style.display='block';
+    }else if(m.role==='guest'){
+     send=message=>roomSocket&&roomSocket.send(message);
+     roomSocket.send({t:'j',n:nameV()});
+    }
+    return;
+   }
+   if(quickMatchRole==='host')hostReceive(m);
+   else if(quickMatchRole==='guest')acceptGuest(m,'Соперник найден!','БЫСТРЫЙ МАТЧ (1v1)');
+  },
+  close:()=>{if(!started&&!mmCancelled)fail('Соединение с игровым сервером потеряно')}
+ });
 }
 $('qplay').onclick=findMatch;
 $('off').onclick=()=>{if(started)return;setGameMode('classic');started=true;buildMap(curMap);startLocal();lock()};
