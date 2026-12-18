@@ -1,3 +1,4 @@
+# Build all three platform files from the same WebSocket branch snapshot.
 name: Build STRIKUBE HTML
 
 on:
