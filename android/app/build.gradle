@@ -2,6 +2,11 @@ plugins {
     id 'com.android.application'
 }
 
+def strikubeKeyStorePath = System.getenv('STRIKUBE_KEYSTORE_PATH')
+def strikubeKeyStorePassword = System.getenv('STRIKUBE_KEYSTORE_PASSWORD')
+def strikubeKeyAlias = System.getenv('STRIKUBE_KEY_ALIAS') ?: 'raiberx'
+def hasStrikubeSigning = strikubeKeyStorePath && strikubeKeyStorePassword
+
 android {
     namespace 'com.raiberx.strikube'
     compileSdk 35
@@ -10,12 +15,31 @@ android {
         applicationId 'com.raiberx.strikube'
         minSdk 23
         targetSdk 35
-        versionCode 13
-        versionName '1.0.13'
+        versionCode 14
+        versionName '1.0.14'
+    }
+
+    signingConfigs {
+        if (hasStrikubeSigning) {
+            strikubeRelease {
+                storeFile file(strikubeKeyStorePath)
+                storePassword strikubeKeyStorePassword
+                keyAlias strikubeKeyAlias
+                keyPassword strikubeKeyStorePassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (hasStrikubeSigning) {
+                signingConfig signingConfigs.strikubeRelease
+            }
+        }
     }
 }
 
 dependencies {
-    // WebViewAssetLoader with API 23+ support.
     implementation 'androidx.webkit:webkit:1.15.0'
 }
