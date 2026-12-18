@@ -596,8 +596,37 @@ function spawn(e){const o=[...act(),...N].filter(q=>q!==e&&!q.off&&!q.dead&&q.x!
 for(const s of SP){const d=o.length?Math.min(...o.map(q=>Math.hypot(q.x-s[0],q.z-s[1]))):rnd(0,9);if(d>bd){bd=d;best=s}}e.x=best[0]+rnd(-1,1);e.z=best[1]+rnd(-1,1);e.y=0}
 let noBot=0;
 function reset(){const h=act();h.forEach((p,i)=>p.team=i);N.forEach(b=>{b.off=noBot||h.length>=2;b.team=1});[...h,...N].forEach(e=>{e.kills=0;e.hp=100;e.dead=0;if(!e.off)spawn(e)});h.forEach(p=>ev.push({k:'r',id:p.id,x:p.x,z:p.z}))}
-function push(p,r){const LIM=26.6;p.x=Math.max(-LIM,Math.min(LIM,p.x));p.z=Math.max(-LIM,Math.min(LIM,p.z));for(const[bx,bz,sx,sz,h,c,y0]of B){if(p.y>=h-.6||p.y+1.8<=y0)continue;const cx=Math.max(bx-sx/2,Math.min(p.x,bx+sx/2)),cz=Math.max(bz-sz/2,Math.min(p.z,bz+sz/2));const dx=p.x-cx,dz=p.z-cz,d=Math.hypot(dx,dz);if(d<r){if(d>1e-4){p.x+=dx/d*(r-d);p.z+=dz/d*(r-d)}else p.x+=r}}}
-function floor(p){let g=0;for(const[bx,bz,sx,sz,h]of B)if(Math.abs(p.x-bx)<sx/2+.15&&Math.abs(p.z-bz)<sz/2+.15&&p.y>=h-.6)g=Math.max(g,h);return g}
+const STEP_UP=.62,PLAYER_HEIGHT=1.8;
+function push(p,r){
+ const LIM=26.6,EPS=.001;
+ p.x=Math.max(-LIM,Math.min(LIM,p.x));p.z=Math.max(-LIM,Math.min(LIM,p.z));
+ for(let pass=0;pass<3;pass++){
+  let changed=false;
+  for(const[bx,bz,sx,sz,h,c,y0]of B){
+   if(p.y>=h-STEP_UP-EPS||p.y+PLAYER_HEIGHT<=y0+EPS)continue;
+   const minX=bx-sx/2,maxX=bx+sx/2,minZ=bz-sz/2,maxZ=bz+sz/2;
+   const cx=Math.max(minX,Math.min(p.x,maxX)),cz=Math.max(minZ,Math.min(p.z,maxZ));
+   const dx=p.x-cx,dz=p.z-cz,d2=dx*dx+dz*dz;
+   if(d2<r*r){
+    if(d2>1e-8){const d=Math.sqrt(d2),pushOut=(r-d)+EPS;p.x+=dx/d*pushOut;p.z+=dz/d*pushOut}
+    else{
+     const exits=[
+      {d:p.x-minX,axis:'x',value:minX-r-EPS},
+      {d:maxX-p.x,axis:'x',value:maxX+r+EPS},
+      {d:p.z-minZ,axis:'z',value:minZ-r-EPS},
+      {d:maxZ-p.z,axis:'z',value:maxZ+r+EPS}
+     ];
+     exits.sort((a,b)=>a.d-b.d);
+     if(exits[0].axis==='x')p.x=exits[0].value;else p.z=exits[0].value;
+    }
+    changed=true;
+   }
+  }
+  if(!changed)break;
+ }
+ p.x=Math.max(-LIM,Math.min(LIM,p.x));p.z=Math.max(-LIM,Math.min(LIM,p.z));
+}
+function floor(p){let g=0;for(const[bx,bz,sx,sz,h]of B)if(Math.abs(p.x-bx)<sx/2+.15&&Math.abs(p.z-bz)<sz/2+.15&&p.y>=h-STEP_UP)g=Math.max(g,h);return g}
 function hitBox(ox,oy,oz,dx,dy,dz,max){let best=max;const o=[ox,oy,oz],d=[dx,dy,dz];
 for(const[bx,bz,sx,sz,h,c,y0]of B){const mn=[bx-sx/2,y0,bz-sz/2],mx=[bx+sx/2,h,bz+sz/2];let t0=0,t1=best;
 for(let i=0;i<3;i++){if(Math.abs(d[i])<1e-9){if(o[i]<mn[i]||o[i]>mx[i]){t0=1e9;break}}else{let a=(mn[i]-o[i])/d[i],q=(mx[i]-o[i])/d[i];if(a>q){const t=a;a=q;q=t}t0=Math.max(t0,a);t1=Math.min(t1,q);if(t0>t1)break}}
@@ -2295,7 +2324,12 @@ function update(dt){
   const a=Math.min(add,(isStrafe?9.2:4.2)*ws*dt);vx+=dirX*a;vz+=dirZ*a;
  }
  const hs=Math.hypot(vx,vz);if(hs>10){vx*=10/hs;vz*=10/hs}
- pos.x+=vx*dt;pos.z+=vz*dt;S.push(pos,.4);
+ const moveX=vx*dt,moveZ=vz*dt,moveSteps=Math.max(1,Math.ceil(Math.max(Math.abs(moveX),Math.abs(moveZ))/.12)),moveSX=moveX/moveSteps,moveSZ=moveZ/moveSteps;
+ for(let mi=0;mi<moveSteps;mi++){
+  pos.x+=moveSX;S.push(pos,.4);
+  pos.z+=moveSZ;S.push(pos,.4);
+  if(og&&vy<=0){const stepFloor=S.floor(pos);if(stepFloor>pos.y&&stepFloor-pos.y<=.62+.001)pos.y=stepFloor}
+ }
  const pvy=vy;vy-=22*dt;pos.y+=vy*dt;const g=S.floor(pos);og=false;if(pos.y<=g){if(pvy<-4){landDip=Math.min(.14,-pvy*.012);playLand()}if(pvy<-6)burst(V.set(pos.x,pos.y+.05,pos.z),0xdddddd,8,3,.06,.5,1);pos.y=g;vy=0;og=true}
  if(md&&W[cur].auto)fire(0);
  let dip=0;if(rel){rel+=dt;dip=Math.sin(Math.PI*Math.min(1,rel/W[cur].rl));if(rel>=W[cur].rl){const n=Math.min(W[cur].mag-ammo[cur],res[cur]);ammo[cur]+=n;res[cur]-=n;rel=0}}
