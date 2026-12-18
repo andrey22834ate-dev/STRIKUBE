@@ -23,6 +23,21 @@ jobs:
         uses: android-actions/setup-android@v4
       - name: Install Android platform
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Prepare persistent APK signing key
+        shell: bash
+        env:
+          STRIKUBE_KEYSTORE_BASE64: ${{ secrets.STRIKUBE_KEYSTORE_BASE64 }}
+          STRIKUBE_KEYSTORE_PASSWORD: ${{ secrets.STRIKUBE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$STRIKUBE_KEYSTORE_BASE64" ] || [ -z "$STRIKUBE_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add STRIKUBE_KEYSTORE_BASE64 and STRIKUBE_KEYSTORE_PASSWORD in GitHub Actions secrets before building the APK."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/strikube-signing"
+          printf '%s' "$STRIKUBE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/strikube-signing/STRIKUBE-signing.jks"
+          echo "STRIKUBE_KEYSTORE_PATH=$RUNNER_TEMP/strikube-signing/STRIKUBE-signing.jks" >> "$GITHUB_ENV"
+          echo "STRIKUBE_KEYSTORE_PASSWORD=$STRIKUBE_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "STRIKUBE_KEY_ALIAS=raiberx" >> "$GITHUB_ENV"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -42,11 +57,11 @@ jobs:
           pathlib.Path('android/app/src/main/res/drawable/ic_launcher.png').write_bytes(base64.b64decode(match.group(1)))
           PY
       - name: Build installable APK
-        run: gradle --no-daemon --stacktrace -p android assembleDebug
+        run: gradle --no-daemon --stacktrace -p android assembleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: STRIKUBE-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
