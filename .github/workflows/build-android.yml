@@ -30,6 +30,7 @@ jobs:
       - name: Prepare game assets
         shell: bash
         run: |
+          node scripts/fix-revolver-audio.cjs
           mkdir -p android/app/src/main/assets android/app/src/main/res/drawable
           cp index.html android/app/src/main/assets/index.html
           python3 - <<'PY'

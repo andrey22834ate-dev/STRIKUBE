@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Apply current game fixes
+        run: node scripts/fix-revolver-audio.cjs
       - name: Prepare HTML file
         run: cp index.html STRIKUBE.html
       - uses: actions/upload-artifact@v4
