@@ -1994,7 +1994,7 @@ if(STRIKUBE_PREFS.autoMap)selectMap(-1,true);else selectMap(curMap,true);
 function startLocal(){const skillSelect=gameMode==='akr_deagle'?'botskill_akr':'botskill';S.setBotSkill(+$(skillSelect).value);if(autoMap)selectMap(Math.random()*4|0,true);lockMapUI(true);myId=S.join(nameV());send=m=>m.t==='i'?S.input(myId,m):S.shoot(myId,m.o,m.d,m.w,m.a);
  if(tickTimer)clearInterval(tickTimer);tickTimer=setInterval(()=>{const s=S.tick(.05);onSnap(s);conns.forEach(c=>c.open&&c.send({t:'S',...s}))},50)}
 /* STRIKUBE_RENDER_WEBSOCKET_ONLINE */
-const ONLINE_WS_URL='wss://strikube-online-raiberx.onrender.com';
+const ONLINE_WS_URL='wss://strikube-websocket-production.up.railway.app';
 function onlineReady(){
  if(location.protocol!=='https:'&&location.hostname!=='localhost'&&location.hostname!=='127.0.0.1'){fail('Для онлайн-игры откройте STRIKUBE по HTTPS-ссылке.');return false}
  if(typeof WebSocket==='undefined'){fail('Этот браузер не поддерживает WebSocket.');return false}
