@@ -54,7 +54,7 @@ jobs:
           python3 - <<'PY'
           import base64, pathlib, re
           html = pathlib.Path('index.html').read_text('utf-8')
-          match = re.search(r"""<link\\s+rel=["']icon["'][^>]*href=["']data:image/png;base64,([^"']+)["'][^>]*>""", html, re.I)
+          match = re.search(r"""<link\s+rel=["']icon["'][^>]*href=["']data:image/png;base64,([^"']+)["'][^>]*>""", html, re.I)
           if not match:
               raise SystemExit('Could not extract the original STRIKUBE app icon')
           pathlib.Path('android/app/src/main/res/drawable/ic_launcher.png').write_bytes(base64.b64decode(match.group(1)))
@@ -70,7 +70,7 @@ jobs:
             gradle --no-daemon --stacktrace -p android assembleDebug
             cp android/app/build/outputs/apk/debug/app-debug.apk dist/STRIKUBE.apk
           fi
-          printf '%s\\n' "$STRIKUBE_SIGNING_MODE" > dist/SIGNING_MODE.txt
+          printf '%s\n' "$STRIKUBE_SIGNING_MODE" > dist/SIGNING_MODE.txt
       - uses: actions/upload-artifact@v4
         with:
           name: STRIKUBE-Android-APK
