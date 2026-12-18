@@ -1,7 +1,7 @@
 name: Build STRIKUBE Windows EXE
 on:
   push:
-    branches: [main]
+    branches: [main, online/render-websocket]
   workflow_dispatch:
 permissions:
   contents: read
