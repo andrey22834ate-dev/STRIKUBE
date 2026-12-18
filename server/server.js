@@ -45,7 +45,7 @@ function attachToRoom(socket, room, role) {
     }
 
     const target = role === 'host' ? room.guest : room.host;
-    if (target && target.readyState === WebSocket.OPEN) target.send(raw);
+    if (target && target.readyState === WebSocket.OPEN) target.send(raw.toString());
   });
 
   socket.on('close', () => {
