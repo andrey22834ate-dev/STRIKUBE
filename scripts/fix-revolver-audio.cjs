@@ -125,7 +125,7 @@ html = html.replace('function shell(){wg.getWorldPosition(V);burst(V,0xd9a441,1,
 
 
 const peerMarker = 'STRIKUBE_FIX12_SHARED_PEER_SERVER';
-if (!html.includes(peerMarker)) {
+if (!html.includes('STRIKUBE_RENDER_WEBSOCKET_ONLINE') && !html.includes(peerMarker)) {
   const peerConfigOld = 'const PEER_CFG={debug:0,config:{iceCandidatePoolSize:10,iceServers:[';
   const peerConfigNew = "/* " + peerMarker + " */const PEER_CFG={debug:0,host:'0.peerjs.com',port:443,path:'/',secure:true,config:{iceCandidatePoolSize:10,iceServers:[";
   if (!html.includes(peerConfigOld)) throw new Error('Could not find the shared PeerJS configuration');
